@@ -33,6 +33,58 @@
     else if (wasPlaying) { audio.play().catch(function () {}); }
   });
 
+  /* ---------- Auto Scroll ---------- */
+  var autoScrollId = null;
+  var autoScrollTimer = null;
+  var autoScrollActive = false;
+  var SCROLL_SPEED = 120; // pixels per second
+
+  function stopAutoScroll() {
+    if (autoScrollTimer) {
+      clearTimeout(autoScrollTimer);
+      autoScrollTimer = null;
+    }
+    if (autoScrollId) {
+      cancelAnimationFrame(autoScrollId);
+      autoScrollId = null;
+    }
+    if (autoScrollActive) {
+      autoScrollActive = false;
+      document.documentElement.style.scrollBehavior = '';
+    }
+  }
+
+  function startAutoScroll() {
+    stopAutoScroll();
+    autoScrollTimer = setTimeout(function () {
+      if (body.classList.contains('locked')) return;
+      autoScrollActive = true;
+      document.documentElement.style.scrollBehavior = 'auto';
+      var lastTime = performance.now();
+      var currentY = window.scrollY;
+
+      function step(now) {
+        if (!autoScrollActive) return;
+        var dt = (now - lastTime) / 1000;
+        lastTime = now;
+        currentY += SCROLL_SPEED * dt;
+        var maxY = document.documentElement.scrollHeight - window.innerHeight;
+        if (currentY >= maxY) {
+          window.scrollTo(0, maxY);
+          stopAutoScroll();
+          return;
+        }
+        window.scrollTo(0, currentY);
+        autoScrollId = requestAnimationFrame(step);
+      }
+      autoScrollId = requestAnimationFrame(step);
+    }, 1000);
+  }
+
+  ['wheel', 'touchstart', 'mousedown', 'keydown'].forEach(function (evt) {
+    window.addEventListener(evt, stopAutoScroll, { passive: true });
+  });
+
   /* ---------- Cover / replay ---------- */
   function openInvitation() {
     cover.classList.add('hide');
@@ -40,11 +92,13 @@
     window.scrollTo(0, 0);
     playMusic();
     revealCheck();
+    startAutoScroll();
   }
   $('openBtn').addEventListener('click', openInvitation);
 
   $('replayLink').addEventListener('click', function (e) {
     e.preventDefault();
+    stopAutoScroll();
     closeDrawer();
     window.scrollTo(0, 0);
     body.classList.add('locked');
@@ -55,6 +109,7 @@
   var drawer = $('drawer');
   var scrim = $('scrim');
   function openDrawer() {
+    stopAutoScroll();
     drawer.classList.add('open'); scrim.classList.add('show');
     drawer.setAttribute('aria-hidden', 'false');
   }
@@ -131,6 +186,7 @@
     lbCount.textContent = pad(idx + 1) + ' / ' + pad(sources.length);
   }
   function openLb(i) {
+    stopAutoScroll();
     single = false;
     lb.classList.remove('single');
     $('lbPrev').style.display = $('lbNext').style.display = '';
@@ -140,6 +196,7 @@
     body.style.overflow = 'hidden';
   }
   function openSingle(src) {
+    stopAutoScroll();
     single = true;
     lbImg.src = src;
     $('lbPrev').style.display = $('lbNext').style.display = 'none';
